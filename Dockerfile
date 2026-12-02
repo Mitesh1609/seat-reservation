@@ -17,7 +17,7 @@ WORKDIR /app
 
 COPY --from=build --chown=10001:10001 /workspace/application.jar /app/application.jar
 
-USER 10001:10001
+USER 10001:1000
 
 EXPOSE 8080
 
