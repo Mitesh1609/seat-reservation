@@ -36,9 +36,10 @@ The idempotency key is stored on the reservation. The database unique constraint
 `uk_reservation_user_idempotency` enforces one reservation per user and key.
 
 Because the user row is locked before the existing-key lookup, concurrent retries
-for the same user are serialized. A retry with the same key, show, and ordered seat
-list returns the original reservation without creating another reservation or
-moving seats. Reusing the key for another show or seat request returns `409`.
+for the same user are serialized. A retry with the same key, show, and seat set
+returns the original reservation without creating another reservation or moving
+seats. The order of seats in the retry does not matter. Reusing the key for another
+show or seat request returns `409`.
 
 Keys are scoped to a user, not globally, so different users may use the same key.
 Within one user's account, a key is intentionally single-use across all shows.

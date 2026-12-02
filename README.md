@@ -79,6 +79,7 @@ Configure these environment variables in the shell or IntelliJ run configuration
 
 | Variable | Required | Default or example |
 | --- | --- | --- |
+| `PORT` | No | `8080` |
 | `DB_URL` | No | `jdbc:postgresql://localhost:5432/seat_reservation` |
 | `DB_USERNAME` | No | `postgres` |
 | `DB_PASSWORD` | Yes | PostgreSQL password |
@@ -249,7 +250,7 @@ files are excluded from the container build context.
 
 At runtime, provide the database variables and mount the RSA key files as read-only
 container secrets. Set `JWT_PRIVATE_KEY` and `JWT_PUBLIC_KEY` to their mounted
-`file:` locations. The container listens on port `8080`.
+`file:` locations. The container listens on `PORT`, defaulting to `8080`.
 
 ## Build verification
 

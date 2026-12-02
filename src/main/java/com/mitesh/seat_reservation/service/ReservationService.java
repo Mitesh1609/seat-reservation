@@ -22,8 +22,10 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Locale;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -49,7 +51,10 @@ public class ReservationService {
         Reservation idempotentReservation = reservationRespository.findByIdempotencyKeyAndUser(request.idempotencyKey(), user);
         if(idempotentReservation != null){
             List<String> idempotentSeats = idempotentReservation.getSeats().stream().map(Seat::getSeat_number).toList();
-            if(idempotentReservation.getShow().getId() == showId && idempotentSeats.equals(request.seats())) {
+            boolean sameShow = Objects.equals(idempotentReservation.getShow().getId(), showId);
+            boolean sameSeats = idempotentSeats.size() == request.seats().size()
+                    && Set.copyOf(idempotentSeats).equals(Set.copyOf(request.seats()));
+            if(sameShow && sameSeats) {
                 reservationMetrics.recordIdempotentReplay();
                 return toReservationResponse(idempotentReservation);
             }
