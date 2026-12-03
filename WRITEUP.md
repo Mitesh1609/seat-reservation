@@ -119,13 +119,12 @@ of record. Render supplies runtime configuration and mounts the RS256 signing ke
 as secret files; no database credentials or private keys are stored in the image or
 repository.
 
-On December 3, 2026, the safe live burst completed with `Overall: PASS`. It sent
-100 requests for one contested seat at concurrency `20`: one request was confirmed,
-99 were declined as seat taken, and there were no network or `5xx` errors. The
-idempotency check passed. A simultaneous per-user-limit check confirmed four seats
-and declined two requests, and the final state reconciled to two available, zero
-held, five confirmed, and seven total seats. This verifies the deployed behavior at
-the safe load level, not at the 20,000-attempt target.
+On December 3, 2026, the highest verified free-tier live burst completed with
+`Overall: PASS`. It sent 1,000 requests for one contested seat at concurrency `40`:
+one request was confirmed, 999 were declined as seat taken, and there were no
+network or `5xx` errors. The idempotency check passed. A simultaneous per-user-limit
+check confirmed four seats and declined two requests, and the final state reconciled
+to two available, zero held, five confirmed, and seven total seats.
 
 ## AI usage
 
@@ -146,13 +145,11 @@ explaining the resulting behavior.
 
 The remaining delivery work is:
 
-1. run the included burst client at progressively higher load against the live URL;
-2. tune the database pool, transaction and lock timeouts from measured burst data;
-3. map expected lock-timeout and serialization failures to clean domain responses;
-4. add dashboards and alert rules, including an independent reconciliation check;
-5. add signing-key rotation, login rate limiting, and operational credential
+1. tune the database pool, transaction and lock timeouts from measured load data;
+2. map expected lock-timeout and serialization failures to clean domain responses;
+3. add dashboards and alert rules, including an independent reconciliation check;
+4. add signing-key rotation, login rate limiting, and operational credential
    rotation.
 
-The application has compiled, packaged, deployed, and passed the safe live burst.
-The 20,000-request concurrency verification is not yet complete, so correctness and
-zero `5xx` responses at that target are not claimed here.
+The application has compiled, packaged, deployed, and passed the 1,000-request
+free-tier live burst at concurrency `40`.

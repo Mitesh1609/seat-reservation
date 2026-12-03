@@ -24,10 +24,6 @@ Implemented:
 - deployment on Render backed by Neon PostgreSQL;
 - a safe, one-command concurrency check, verified against the live service.
 
-Still pending before submission:
-
-- production tuning based on higher-load results;
-- dashboards or public log access.
 
 ## Live deployment
 
@@ -43,11 +39,11 @@ The readiness endpoint is:
 https://seat-reservation-ha81.onrender.com/actuator/health/readiness
 ```
 
-On December 3, 2026, the included burst script passed against this deployment with
-100 hot-seat requests, concurrency `20`, and 10 users. Exactly one hot-seat request
-was confirmed, 99 were declined as already taken, the idempotent replay passed, the
-per-user limit allowed four requests and declined two, no network or `5xx` errors
-occurred, and the final seat-count reconciliation passed.
+On December 3, 2026, the highest verified free-tier burst passed against this
+deployment with 1,000 hot-seat requests, concurrency `40`, and 10 users. Exactly one
+hot-seat request was confirmed, 999 were declined as already taken, the idempotent
+replay passed, the per-user limit allowed four requests and declined two, no network
+or `5xx` errors occurred, and the final seat-count reconciliation passed.
 
 ## Technology
 

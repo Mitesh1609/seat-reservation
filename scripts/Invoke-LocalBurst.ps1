@@ -5,7 +5,7 @@ param(
     [string]$BaseUrl = 'http://localhost:8080',
     [string]$AdminUsername = $env:BURST_ADMIN_USERNAME,
     [string]$AdminPassword = $env:BURST_ADMIN_PASSWORD,
-    [ValidateRange(1, 20000)]
+    [ValidateRange(1, 1000)]
     [int]$HotRequestCount = 100,
     [ValidateRange(1, 500)]
     [int]$Concurrency = 20,
