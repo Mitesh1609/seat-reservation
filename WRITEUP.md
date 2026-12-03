@@ -126,6 +126,12 @@ network or `5xx` errors. The idempotency check passed. A simultaneous per-user-l
 check confirmed four seats and declined two requests, and the final state reconciled
 to two available, zero held, five confirmed, and seven total seats.
 
+A subsequent free-tier run at concurrency `50` did not make the service unavailable,
+but 148 requests returned `5xx` responses. The observed deployment therefore remained
+stable and error-free through the verified concurrency `40` run, while the
+concurrency `50` result marks the point at which this free-tier environment began to
+degrade.
+
 ## AI usage
 
 I used Codex as a collaborative implementation and review tool. I directed the
@@ -152,4 +158,6 @@ The remaining delivery work is:
    rotation.
 
 The application has compiled, packaged, deployed, and passed the 1,000-request
-free-tier live burst at concurrency `40`.
+free-tier live burst at concurrency `40`. At concurrency `50`, the service remained
+available but returned 148 `5xx` responses, documenting the observed free-tier
+capacity boundary.

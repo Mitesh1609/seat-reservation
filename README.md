@@ -45,6 +45,11 @@ hot-seat request was confirmed, 999 were declined as already taken, the idempote
 replay passed, the per-user limit allowed four requests and declined two, no network
 or `5xx` errors occurred, and the final seat-count reconciliation passed.
 
+A subsequent run at concurrency `50` kept the service available, but 148 requests
+returned `5xx` responses. This identifies concurrency `40` as the highest clean
+verified result from these free-tier tests; beyond that point, the deployment began
+to degrade without becoming completely unavailable.
+
 ## Technology
 
 - Java 25
