@@ -1,4 +1,6 @@
+import asyncio
 import os
+import time
 from typing import Any, TypedDict
 
 import httpx
@@ -22,6 +24,11 @@ mcp = MCPServer(
 
 JAVA_API_BASE_URL = os.getenv("JAVA_API_BASE_URL",
                               "https://seat-reservation-ha81.onrender.com")
+TOKEN_REFRESH_MARGIN_SECONDS = 30.0
+
+_cached_access_token: str | None = None
+_access_token_expires_at = 0.0
+_access_token_lock = asyncio.Lock()
 
 
 class AvailableSeatsResult(TypedDict):
@@ -31,7 +38,8 @@ class AvailableSeatsResult(TypedDict):
     available_seats: list[str]
     available_count: int
 
-async def _login() -> str:
+
+async def _login() -> tuple[str, float]:
     username = os.getenv("MCP_SERVICE_USERNAME")
     password = os.getenv("MCP_SERVICE_PASSWORD")
 
@@ -54,11 +62,16 @@ async def _login() -> str:
                 raise ToolError("Invalid authentication response")
 
             access_token = response_data.get("access_token")
+            expires_in = response_data.get("expires_in")
 
             if not isinstance(access_token, str) or not access_token:
                 raise ToolError("Authentication response did not include an access token")
+            if (isinstance(expires_in, bool)
+                    or not isinstance(expires_in, (int, float))
+                    or expires_in <= 0):
+                raise ToolError("Authentication response did not include a valid expiry")
 
-            return access_token
+            return access_token, float(expires_in)
     except httpx.HTTPStatusError as error:
         status_code = error.response.status_code
 
@@ -74,30 +87,70 @@ async def _login() -> str:
         raise ToolError("Invalid authentication response") from error
 
 
+def _has_valid_cached_token() -> bool:
+    return (_cached_access_token is not None
+            and time.monotonic() < _access_token_expires_at - TOKEN_REFRESH_MARGIN_SECONDS)
+
+
+async def _get_access_token() -> str:
+    global _cached_access_token, _access_token_expires_at
+
+    if _has_valid_cached_token():
+        assert _cached_access_token is not None
+        return _cached_access_token
+
+    async with _access_token_lock:
+        if _has_valid_cached_token():
+            assert _cached_access_token is not None
+            return _cached_access_token
+
+        access_token, expires_in = await _login()
+        _cached_access_token = access_token
+        _access_token_expires_at = time.monotonic() + expires_in
+        return access_token
+
+
+async def _invalidate_access_token(rejected_token: str) -> None:
+    global _cached_access_token, _access_token_expires_at
+
+    async with _access_token_lock:
+        if _cached_access_token == rejected_token:
+            _cached_access_token = None
+            _access_token_expires_at = 0.0
+
+
 async def _fetch_show(show_id: int) -> dict[str, Any]:
-    access_token = await _login()
+    access_token = await _get_access_token()
 
     try:
         async with httpx.AsyncClient(timeout=60.0) as client:
-            response = await client.get(
-                f"{JAVA_API_BASE_URL}/web/v1/show/{show_id}",
-                headers={
-                    "Authorization": f"Bearer {access_token}",
-                },
-            )
-            response.raise_for_status()
-            return response.json()
-    except httpx.HTTPStatusError as error:
-        status_code = error.response.status_code
+            for attempt in range(2):
+                try:
+                    response = await client.get(
+                        f"{JAVA_API_BASE_URL}/web/v1/show/{show_id}",
+                        headers={
+                            "Authorization": f"Bearer {access_token}",
+                        },
+                    )
+                    response.raise_for_status()
+                    return response.json()
+                except httpx.HTTPStatusError as error:
+                    status_code = error.response.status_code
 
-        if status_code == 404:
-            raise ToolError("Show not found") from error
-        if status_code in (401, 403):
-            raise ToolError("Authentication failed") from error
-        if 500 <= status_code < 600:
-            raise ToolError("Reservation service unavailable") from error
+                    if status_code == 401 and attempt == 0:
+                        await _invalidate_access_token(access_token)
+                        access_token = await _get_access_token()
+                        continue
+                    if status_code == 404:
+                        raise ToolError("Show not found") from error
+                    if status_code in (401, 403):
+                        raise ToolError("Authentication failed") from error
+                    if 500 <= status_code < 600:
+                        raise ToolError("Reservation service unavailable") from error
 
-        raise ToolError("Unable to fetch show details") from error
+                    raise ToolError("Unable to fetch show details") from error
+
+            raise ToolError("Unable to fetch show details")
     except httpx.RequestError as error:
         raise ToolError("Reservation service unavailable") from error
 
