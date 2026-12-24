@@ -15,7 +15,12 @@ from pydantic import AnyHttpUrl
 
 
 AUTH0_DOMAIN = os.environ["AUTH0_DOMAIN"]
-AUTH0_AUDIENCE = os.environ["AUTH0_AUDIENCE"]
+render_url = os.getenv("RENDER_EXTERNAL_URL")
+AUTH0_AUDIENCE = (
+    f"{render_url.rstrip('/')}/mcp"
+    if render_url
+    else os.environ["AUTH0_AUDIENCE"]
+)
 AUTH0_ISSUER = f"https://{AUTH0_DOMAIN}/"
 
 
