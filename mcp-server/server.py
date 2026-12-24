@@ -9,6 +9,7 @@ from mcp.server import MCPServer
 from mcp.server.auth.provider import AccessToken, TokenVerifier
 from mcp.server.auth.settings import AuthSettings
 from mcp.server.mcpserver.exceptions import ToolError
+from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
 from pydantic import AnyHttpUrl
 
@@ -16,6 +17,22 @@ from pydantic import AnyHttpUrl
 AUTH0_DOMAIN = os.environ["AUTH0_DOMAIN"]
 AUTH0_AUDIENCE = os.environ["AUTH0_AUDIENCE"]
 AUTH0_ISSUER = f"https://{AUTH0_DOMAIN}/"
+
+
+def _transport_security(url: AnyHttpUrl) -> TransportSecuritySettings:
+    """Trust only the public MCP address, independent of the container's bind address."""
+    if not url.host or "*" in url.host or url.username or url.password:
+        raise ValueError("AUTH0_AUDIENCE must identify a single MCP host without credentials")
+
+    hosts = [f"{url.host}:{url.port}"]
+    if (url.scheme, url.port) in {("https", 443), ("http", 80)}:
+        hosts.append(url.host)
+
+    return TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=hosts,
+        allowed_origins=[f"{url.scheme}://{host}" for host in hosts],
+    )
 
 
 class Auth0TokenVerifier(TokenVerifier):
@@ -60,9 +77,10 @@ class Auth0TokenVerifier(TokenVerifier):
         )
 
 
+resource_url = AnyHttpUrl(AUTH0_AUDIENCE)
 auth_settings = AuthSettings(
     issuer_url=AnyHttpUrl(AUTH0_ISSUER),
-    resource_server_url=AnyHttpUrl(AUTH0_AUDIENCE),
+    resource_server_url=resource_url,
     required_scopes=["read:shows"],
     validate_token_resource=True,
 )
@@ -286,4 +304,5 @@ if __name__ == "__main__":
         transport="streamable-http",
         host=host,
         port=port,
+        transport_security=_transport_security(resource_url),
     )
