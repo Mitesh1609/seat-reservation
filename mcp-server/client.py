@@ -1,16 +1,23 @@
-import anyio
 import os
 
+import anyio
 from mcp import Client
+from mcp.client.oauth import BrowserAuth, RegisteredClient, ServerSettings
 
 
 async def main() -> None:
     show_id_text = input("Enter show ID: ")
     show_id = int(show_id_text)
-    host = os.getenv("MCP_SERVER_HOST", "127.0.0.1")
-    port = os.getenv("PORT", "8000")
+    server_url = os.environ["AUTH0_AUDIENCE"]
+    issuer = f"https://{os.environ['AUTH0_DOMAIN']}/"
+    settings = ServerSettings(
+        client=RegisteredClient(issuer=issuer, client_id=os.environ["AUTH0_CLIENT_ID"]),
+        redirect_uri="http://127.0.0.1:3030/{issuer_hash}/callback",
+        scopes=["read:shows"],
+    )
+    auth = BrowserAuth("Seat Reservation MCP Client", server_settings={server_url: settings})
 
-    async with Client(f"http://{host}:{port}/mcp") as client:
+    async with Client(server_url, auth=auth) as client:
         tools = await client.list_tools()
         print("Available tools:", [tool.name for tool in tools.tools])
 

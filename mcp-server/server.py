@@ -4,14 +4,74 @@ import time
 from typing import Any, TypedDict
 
 import httpx
+import jwt
 from mcp.server import MCPServer
+from mcp.server.auth.provider import AccessToken, TokenVerifier
+from mcp.server.auth.settings import AuthSettings
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
+from pydantic import AnyHttpUrl
 
+
+AUTH0_DOMAIN = os.environ["AUTH0_DOMAIN"]
+AUTH0_AUDIENCE = os.environ["AUTH0_AUDIENCE"]
+AUTH0_ISSUER = f"https://{AUTH0_DOMAIN}/"
+
+
+class Auth0TokenVerifier(TokenVerifier):
+    """Verify incoming MCP tokens independently of the Java service account."""
+
+    def __init__(self) -> None:
+        self.jwks = jwt.PyJWKClient(f"{AUTH0_ISSUER}.well-known/jwks.json", timeout=5)
+
+    async def verify_token(self, token: str) -> AccessToken | None:
+        try:
+            header = jwt.get_unverified_header(token)
+            if header.get("alg") != "RS256" or not header.get("kid"):
+                return None
+
+            # PyJWKClient caches Auth0's public keys and can fetch new ones on rotation.
+            key = await asyncio.to_thread(self.jwks.get_signing_key, header["kid"])
+            claims = jwt.decode(
+                token,
+                key.key,
+                algorithms=["RS256"],
+                issuer=AUTH0_ISSUER,
+                audience=AUTH0_AUDIENCE,
+                options={"require": ["iss", "aud", "exp", "sub"]},
+            )
+        except (jwt.PyJWTError, ValueError, TypeError, OverflowError, OSError):
+            return None
+
+        client_id = claims.get("azp") or claims.get("client_id")
+        scope = claims.get("scope", "")
+        if not isinstance(client_id, str) or not client_id or not isinstance(scope, str):
+            return None
+        if not claims["sub"] or type(claims["exp"]) is not int:
+            return None
+
+        return AccessToken(
+            token=token,
+            client_id=client_id,
+            subject=claims["sub"],
+            scopes=scope.split(),
+            expires_at=claims["exp"],
+            resource=AUTH0_AUDIENCE,
+        )
+
+
+auth_settings = AuthSettings(
+    issuer_url=AnyHttpUrl(AUTH0_ISSUER),
+    resource_server_url=AnyHttpUrl(AUTH0_AUDIENCE),
+    required_scopes=["read:shows"],
+    validate_token_resource=True,
+)
 
 mcp = MCPServer(
     "Seat Reservation",
     version="0.1.0",
+    auth=auth_settings,
+    token_verifier=Auth0TokenVerifier(),
     instructions=(
         "This server provides read-only information about shows and seat "
         "availability. Use list_available_seats when a user asks which seats "
