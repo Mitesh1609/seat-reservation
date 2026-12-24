@@ -21,13 +21,34 @@ Implemented:
 - liveness, database-backed readiness, Prometheus metrics, and JSON request logs;
 - Flyway-managed PostgreSQL schema;
 - a non-root, multi-stage Docker image;
-- a safe, one-command local concurrency check.
+- deployment on Render backed by Neon PostgreSQL;
+- a safe, one-command concurrency check, verified against the live service.
 
-Still pending before submission:
 
-- public deployment and live URL;
-- high-volume live burst verification and production tuning;
-- dashboards or public log access.
+## Live deployment
+
+The API is deployed at:
+
+```text
+https://seat-reservation-ha81.onrender.com
+```
+
+The readiness endpoint is:
+
+```text
+https://seat-reservation-ha81.onrender.com/actuator/health/readiness
+```
+
+On December 3, 2026, the highest verified free-tier burst passed against this
+deployment with 1,000 hot-seat requests, concurrency `40`, and 10 users. Exactly one
+hot-seat request was confirmed, 999 were declined as already taken, the idempotent
+replay passed, the per-user limit allowed four requests and declined two, no network
+or `5xx` errors occurred, and the final seat-count reconciliation passed.
+
+A subsequent run at concurrency `50` kept the service available, but 148 requests
+returned `5xx` responses. This identifies concurrency `40` as the highest clean
+verified result from these free-tier tests; beyond that point, the deployment began
+to degrade without becoming completely unavailable.
 
 ## Technology
 
@@ -263,7 +284,7 @@ Package the main application without compiling or running test sources:
 The current source packages successfully. The Docker image has not been built on
 this workstation because Docker is not installed here.
 
-## Local concurrency check
+## Concurrency check
 
 The PowerShell burst script creates a fresh show and temporary users, then verifies
 hot-seat contention, an idempotent retry, the per-user limit, zero 5xx responses,
@@ -282,3 +303,9 @@ above 500 requests, 50 concurrent requests, or 50 users require the explicit
 `-AllowHighLoad` switch. Increase them only against an appropriately sized
 environment; the safe local defaults are intended to avoid exhausting a developer
 machine.
+
+To run the safe defaults against the live deployment, add:
+
+```powershell
+./scripts/Invoke-LocalBurst.ps1 -BaseUrl "https://seat-reservation-ha81.onrender.com"
+```

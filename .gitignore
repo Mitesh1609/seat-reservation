@@ -33,3 +33,10 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### MCP server ###
+/mcp-server/.venv
+
+### postman ###
+/postman/**
+.postman
